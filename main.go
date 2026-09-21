@@ -51,6 +51,10 @@ func main() {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", s.handleHealth)
+	mux.HandleFunc("POST /auth/register", s.handleRegister)
+	mux.HandleFunc("POST /auth/login", s.handleLogin)
+	mux.HandleFunc("POST /auth/logout", s.handleLogout)
+	mux.HandleFunc("GET /team", s.handleTeam)
 	mux.HandleFunc("GET /notes", s.handleListNotes)
 	mux.HandleFunc("GET /notes/{id}", s.handleGetNote)
 	mux.HandleFunc("POST /notes", s.handleCreateNote)
@@ -83,6 +87,28 @@ func connectWithRetry(ctx context.Context, dsn string, attempts int, delay time.
 
 func initSchema(ctx context.Context, pool *pgxpool.Pool) error {
 	_, err := pool.Exec(ctx, `
+		CREATE TABLE IF NOT EXISTS users (
+			id bigserial primary key,
+			email text unique not null,
+			password_salt bytea not null,
+			password_hash bytea not null
+		);
+		CREATE TABLE IF NOT EXISTS teams (
+			id bigserial primary key,
+			name text unique not null
+		);
+		CREATE TABLE IF NOT EXISTS team_members (
+			team_id bigint not null references teams(id) on delete cascade,
+			user_id bigint not null references users(id) on delete cascade,
+			role text not null,
+			primary key (team_id, user_id)
+		);
+		CREATE TABLE IF NOT EXISTS sessions (
+			token_hash bytea primary key,
+			user_id bigint not null references users(id) on delete cascade,
+			expires_at timestamptz not null
+		);
+		CREATE INDEX IF NOT EXISTS sessions_user_id_idx ON sessions(user_id);
 		CREATE TABLE IF NOT EXISTS notes (
 			id serial primary key,
 			owner text not null,
