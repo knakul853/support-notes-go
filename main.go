@@ -197,13 +197,8 @@ func (s *server) handleDeleteNote(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	tag, err := s.db.Exec(r.Context(), "DELETE FROM notes WHERE id = $1", id)
-	if err != nil {
+	if _, err := s.db.Exec(r.Context(), "DELETE FROM notes WHERE id = $1", id); err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to delete note"})
-		return
-	}
-	if tag.RowsAffected() == 0 {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "note not found"})
 		return
 	}
 
