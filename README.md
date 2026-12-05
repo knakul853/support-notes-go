@@ -45,3 +45,5 @@ Deleting a note returns 204; deleting it again returns 404.
 Deleting a note that does not exist returns 404.
 
 Notes are deleted permanently; there is no undo.
+
+A deleted note id is never reused.
