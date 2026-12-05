@@ -37,3 +37,5 @@ curl localhost:8080/health
 curl localhost:8080/notes
 curl -X POST localhost:8080/notes -d '{"owner":"carol","body":"hi"}'
 ```
+
+DELETE /notes/{id} removes a note (1796451016).
