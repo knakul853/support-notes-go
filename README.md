@@ -43,3 +43,5 @@ DELETE /notes/{id} removes a note (1796451016).
 Deleting a note returns 204; deleting it again returns 404.
 
 Deleting a note that does not exist returns 404.
+
+Notes are deleted permanently; there is no undo.
