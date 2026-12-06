@@ -37,3 +37,23 @@ curl localhost:8080/health
 curl localhost:8080/notes
 curl -X POST localhost:8080/notes -d '{"owner":"carol","body":"hi"}'
 ```
+
+DELETE /notes/{id} removes a note (1796451016).
+
+Deleting a note returns 204; deleting it again returns 404.
+
+Deleting a note that does not exist returns 404.
+
+Notes are deleted permanently; there is no undo.
+
+A deleted note id is never reused.
+
+- `DELETE /notes/{id}` -> `204` when deleted, `404` if missing, `400` for a non-numeric id
+
+- Missing owner or body returns `400` with a short error
+
+- Missing fields return `400` (F)
+
+- Missing fields return `400` (G)
+
+- Missing fields return `400` (H)
