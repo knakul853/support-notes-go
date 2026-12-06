@@ -159,6 +159,8 @@ func (s *server) handleGetNote(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, n)
 }
 
+const maxNoteBody = 2000
+
 type createNoteRequest struct {
 	Owner string `json:"owner"`
 	Body  string `json:"body"`
@@ -172,6 +174,10 @@ func (s *server) handleCreateNote(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.Owner == "" || req.Body == "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "owner and body are required"})
+		return
+	}
+	if len(req.Body) > maxNoteBody {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "body must be at most 2000 characters"})
 		return
 	}
 
