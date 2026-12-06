@@ -53,3 +53,5 @@ A deleted note id is never reused.
 - Missing owner or body returns `400` with a short error
 
 - Missing fields return `400` (F)
+
+- Missing fields return `400` (G)
