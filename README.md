@@ -55,3 +55,5 @@ A deleted note id is never reused.
 - Missing fields return `400` (F)
 
 - Missing fields return `400` (G)
+
+- Missing fields return `400` (H)
