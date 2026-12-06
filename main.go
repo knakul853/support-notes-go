@@ -172,7 +172,7 @@ func (s *server) handleCreateNote(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.Owner == "" || req.Body == "" {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "owner and body must both be set"})
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "owner and body are both required"})
 		return
 	}
 
