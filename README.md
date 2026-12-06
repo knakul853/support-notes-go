@@ -51,3 +51,5 @@ A deleted note id is never reused.
 - `DELETE /notes/{id}` -> `204` when deleted, `404` if missing, `400` for a non-numeric id
 
 - Missing owner or body returns `400` with a short error
+
+- Missing fields return `400` (F)
