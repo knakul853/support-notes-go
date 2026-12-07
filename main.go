@@ -9,6 +9,7 @@ import (
 	"os"
 	"strconv"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -161,6 +162,10 @@ func (s *server) handleGetNote(w http.ResponseWriter, r *http.Request) {
 
 const maxNoteBody = 2000
 
+func bodyTooLong(body string) bool {
+	return utf8.RuneCountInString(body) > maxNoteBody
+}
+
 type createNoteRequest struct {
 	Owner string `json:"owner"`
 	Body  string `json:"body"`
@@ -176,7 +181,7 @@ func (s *server) handleCreateNote(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "owner and body are required"})
 		return
 	}
-	if len(req.Body) > maxNoteBody {
+	if bodyTooLong(req.Body) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "body must be at most 2000 characters"})
 		return
 	}
