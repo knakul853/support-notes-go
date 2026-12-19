@@ -174,6 +174,10 @@ func (s *server) handleCreateNote(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "owner and body are required"})
 		return
 	}
+	if len([]rune(req.Body)) > 2000 {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "body is longer than 2000 characters"})
+		return
+	}
 
 	var n Note
 	err := s.db.QueryRow(
