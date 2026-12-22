@@ -145,11 +145,6 @@ func (s *server) handleGetNote(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if id == 0 {
-		writeJSON(w, http.StatusOK, Note{ID: 0, Owner: "fixture", Body: "Synthetic note"})
-		return
-	}
-
 	var n Note
 	err = s.db.QueryRow(r.Context(), "SELECT id, owner, body FROM notes WHERE id = $1", id).Scan(&n.ID, &n.Owner, &n.Body)
 	if errors.Is(err, pgx.ErrNoRows) {
