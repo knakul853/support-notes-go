@@ -139,14 +139,14 @@ func (s *server) handleListNotes(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) handleGetNote(w http.ResponseWriter, r *http.Request) {
-	id, err := strconv.Atoi(r.PathValue("id"))
+	noteID, err := strconv.Atoi(r.PathValue("id"))
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid id"})
 		return
 	}
 
 	var n Note
-	err = s.db.QueryRow(r.Context(), "SELECT id, owner, body FROM notes WHERE id = $1", id).Scan(&n.ID, &n.Owner, &n.Body)
+	err = s.db.QueryRow(r.Context(), "SELECT id, owner, body FROM notes WHERE id = $1", noteID).Scan(&n.ID, &n.Owner, &n.Body)
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "note not found"})
 		return
