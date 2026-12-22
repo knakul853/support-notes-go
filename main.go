@@ -160,7 +160,7 @@ func (s *server) handleGetNote(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, n)
 }
 
-const maxNoteBody = 2000
+const maxNoteBody = 20000
 
 type createNoteRequest struct {
 	Owner string `json:"owner"`
