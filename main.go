@@ -9,6 +9,7 @@ import (
 	"os"
 	"strconv"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -159,6 +160,8 @@ func (s *server) handleGetNote(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, n)
 }
 
+const maxOwnerLength = 60
+
 type createNoteRequest struct {
 	Owner string `json:"owner"`
 	Body  string `json:"body"`
@@ -175,6 +178,10 @@ func (s *server) handleCreateNote(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if utf8.RuneCountInString(req.Owner) > maxOwnerLength {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "owner is too long"})
+		return
+	}
 	var n Note
 	err := s.db.QueryRow(
 		r.Context(),
