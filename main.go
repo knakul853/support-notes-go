@@ -9,7 +9,9 @@ import (
 	"net/url"
 	"os"
 	"strconv"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -122,8 +124,23 @@ func listQuery(params url.Values) (string, []any) {
 	return "SELECT id, owner, body FROM notes WHERE owner = $1 ORDER BY id", []any{params.Get("owner")}
 }
 
+// storableText reports whether Postgres can hold s in a text column: it rejects NUL and invalid UTF-8.
+func storableText(s string) bool {
+	return utf8.ValidString(s) && !strings.ContainsRune(s, 0)
+}
+
 func (s *server) handleListNotes(w http.ResponseWriter, r *http.Request) {
-	query, args := listQuery(r.URL.Query())
+	params, err := url.ParseQuery(r.URL.RawQuery)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid query string"})
+		return
+	}
+	if !storableText(params.Get("owner")) {
+		writeJSON(w, http.StatusOK, []Note{})
+		return
+	}
+
+	query, args := listQuery(params)
 	rows, err := s.db.Query(r.Context(), query, args...)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to list notes"})
