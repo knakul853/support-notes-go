@@ -113,7 +113,33 @@ func (s *server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
+// previewLength reads ?preview=N; 0 means full bodies.
+func previewLength(r *http.Request) (int, error) {
+	raw := r.URL.Query().Get("preview")
+	if raw == "" {
+		return 0, nil
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil || n < 1 {
+		return 0, errors.New("preview must be a positive number")
+	}
+	return n, nil
+}
+
+func preview(body string, limit int) string {
+	if limit == 0 || len(body) <= limit {
+		return body
+	}
+	return body[:limit]
+}
+
 func (s *server) handleListNotes(w http.ResponseWriter, r *http.Request) {
+	limit, err := previewLength(r)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+
 	rows, err := s.db.Query(r.Context(), "SELECT id, owner, body FROM notes ORDER BY id")
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to list notes"})
@@ -128,6 +154,7 @@ func (s *server) handleListNotes(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to scan note"})
 			return
 		}
+		n.Body = preview(n.Body, limit)
 		notes = append(notes, n)
 	}
 	if err := rows.Err(); err != nil {

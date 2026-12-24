@@ -6,6 +6,7 @@ A small Go + Postgres HTTP API for support notes.
 
 - `GET /health` -> `200 {"status":"ok"}`
 - `GET /notes` -> `200` list of notes
+- `GET /notes?preview=40` -> `200` list of notes, each body cut to its first 40 characters; `400` if not a positive number
 - `GET /notes/{id}` -> `200` single note, `404` if missing
 - `POST /notes` (json `{"owner":"...","body":"..."}`) -> `201` created note
 
