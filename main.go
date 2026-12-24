@@ -54,6 +54,7 @@ func main() {
 	mux.HandleFunc("GET /notes", s.handleListNotes)
 	mux.HandleFunc("GET /notes/{id}", s.handleGetNote)
 	mux.HandleFunc("POST /notes", s.handleCreateNote)
+	mux.HandleFunc("POST /notes/{id}/archive", s.handleArchiveNote)
 
 	log.Printf("listening on :%s", port)
 	if err := http.ListenAndServe(":"+port, mux); err != nil {
@@ -87,7 +88,8 @@ func initSchema(ctx context.Context, pool *pgxpool.Pool) error {
 			id serial primary key,
 			owner text not null,
 			body text not null
-		)
+		);
+		ALTER TABLE notes ADD COLUMN IF NOT EXISTS archived boolean NOT NULL DEFAULT false
 	`)
 	if err != nil {
 		return err
@@ -157,6 +159,24 @@ func (s *server) handleGetNote(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, n)
+}
+
+func (s *server) handleArchiveNote(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.Atoi(r.PathValue("id"))
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid id"})
+		return
+	}
+	tag, err := s.db.Exec(r.Context(), "UPDATE notes SET archived = true WHERE id = $1", id)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to archive note"})
+		return
+	}
+	if tag.RowsAffected() == 0 {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "note not found"})
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 type createNoteRequest struct {
