@@ -2,8 +2,9 @@ package main
 
 // preview returns the first length characters of body.
 func preview(body string, length int) string {
-	if len(body) <= length {
+	runes := []rune(body)
+	if len(runes) <= length {
 		return body
 	}
-	return body[:length]
+	return string(runes[:length])
 }
