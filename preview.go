@@ -1,10 +1,21 @@
 package main
 
-// preview returns the first length characters of body.
+import "unicode"
+
+const zeroWidthJoiner = '\u200d'
+
+// preview returns the first length characters of body, keeping accents and joined emoji whole.
 func preview(body string, length int) string {
-	runes := []rune(body)
-	if len(runes) <= length {
-		return body
+	count, joined := 0, false
+	for i, r := range body {
+		if joined || r == zeroWidthJoiner || unicode.Is(unicode.M, r) {
+			joined = r == zeroWidthJoiner
+			continue
+		}
+		if count == length {
+			return body[:i]
+		}
+		count++
 	}
-	return string(runes[:length])
+	return body
 }
