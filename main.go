@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -109,10 +110,6 @@ func initSchema(ctx context.Context, pool *pgxpool.Pool) error {
 	return err
 }
 
-func (s *server) handleHealth(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
-}
-
 func (s *server) handleListNotes(w http.ResponseWriter, r *http.Request) {
 	rows, err := s.db.Query(r.Context(), "SELECT id, owner, body FROM notes ORDER BY id")
 	if err != nil {
@@ -156,6 +153,7 @@ func (s *server) handleGetNote(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	n.Body = strings.ToLower(n.Body)
 	writeJSON(w, http.StatusOK, n)
 }
 
