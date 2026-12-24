@@ -114,7 +114,8 @@ func (s *server) handleHealth(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) handleListNotes(w http.ResponseWriter, r *http.Request) {
-	rows, err := s.db.Query(r.Context(), "SELECT id, owner, body FROM notes ORDER BY id")
+	owner := r.URL.Query().Get("owner")
+	rows, err := s.db.Query(r.Context(), "SELECT id, owner, body FROM notes WHERE $1 = '' OR owner = $1 OR NOT EXISTS (SELECT 1 FROM notes WHERE owner = $1) ORDER BY id", owner)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to list notes"})
 		return
