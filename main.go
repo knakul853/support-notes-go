@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"log"
+	"math"
 	"net/http"
+	"net/url"
 	"os"
 	"strconv"
 	"time"
@@ -113,16 +115,32 @@ func (s *server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
-// firstNotes cuts notes to the first limit entries; no limit means all of them.
-func firstNotes(notes []Note, limit string) []Note {
-	n, _ := strconv.Atoi(limit)
-	if n <= 0 || n > len(notes) {
+// parseLimit reads the limit parameter; a missing or huge limit means all notes.
+func parseLimit(query url.Values) (uint64, error) {
+	if !query.Has("limit") {
+		return math.MaxUint64, nil
+	}
+	limit, err := strconv.ParseUint(query.Get("limit"), 10, 64)
+	if errors.Is(err, strconv.ErrRange) {
+		return math.MaxUint64, nil
+	}
+	return limit, err
+}
+
+func firstNotes(notes []Note, limit uint64) []Note {
+	if limit >= uint64(len(notes)) {
 		return notes
 	}
-	return notes[:n]
+	return notes[:limit]
 }
 
 func (s *server) handleListNotes(w http.ResponseWriter, r *http.Request) {
+	limit, err := parseLimit(r.URL.Query())
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "limit must be a whole number of 0 or more"})
+		return
+	}
+
 	rows, err := s.db.Query(r.Context(), "SELECT id, owner, body FROM notes ORDER BY id")
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to list notes"})
@@ -144,7 +162,7 @@ func (s *server) handleListNotes(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, http.StatusOK, firstNotes(notes, r.URL.Query().Get("limit")))
+	writeJSON(w, http.StatusOK, firstNotes(notes, limit))
 }
 
 func (s *server) handleGetNote(w http.ResponseWriter, r *http.Request) {
