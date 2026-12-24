@@ -54,6 +54,7 @@ func main() {
 	mux.HandleFunc("GET /notes", s.handleListNotes)
 	mux.HandleFunc("GET /notes/{id}", s.handleGetNote)
 	mux.HandleFunc("POST /notes", s.handleCreateNote)
+	mux.HandleFunc("POST /notes/{id}/append", s.handleAppendNote)
 
 	log.Printf("listening on :%s", port)
 	if err := http.ListenAndServe(":"+port, mux); err != nil {
@@ -187,6 +188,47 @@ func (s *server) handleCreateNote(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusCreated, n)
+}
+
+type appendNoteRequest struct {
+	Text string `json:"text"`
+}
+
+func (s *server) handleAppendNote(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.Atoi(r.PathValue("id"))
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid id"})
+		return
+	}
+
+	var req appendNoteRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json body"})
+		return
+	}
+	if req.Text == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "text is required"})
+		return
+	}
+
+	// Must stay a single UPDATE: a separate read would lose a concurrent change.
+	var n Note
+	err = s.db.QueryRow(
+		r.Context(),
+		`UPDATE notes SET body = body || E'\n' || $2 WHERE id = $1::bigint RETURNING id, owner, body`,
+		id, req.Text,
+	).Scan(&n.ID, &n.Owner, &n.Body)
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "note not found"})
+		return
+	}
+	if err != nil {
+		log.Printf("failed to append to note %d: %v", id, err)
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to append to note"})
+		return
+	}
+
+	writeJSON(w, http.StatusOK, n)
 }
 
 func writeJSON(w http.ResponseWriter, status int, payload interface{}) {
