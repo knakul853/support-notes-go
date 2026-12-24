@@ -171,7 +171,7 @@ func (s *server) handleCreateNote(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json body"})
 		return
 	}
-	req.Body = strings.TrimLeft(req.Body, " \t\r\n")
+	req.Body = strings.Trim(req.Body, " \t\r\n")
 	if req.Owner == "" || req.Body == "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "owner and body are required"})
 		return
