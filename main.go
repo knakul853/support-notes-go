@@ -8,16 +8,24 @@ import (
 	"net/http"
 	"os"
 	"strconv"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+const (
+	defaultTopic   = "general"
+	maxTopicLength = 20
 )
 
 type Note struct {
 	ID    int    `json:"id"`
 	Owner string `json:"owner"`
 	Body  string `json:"body"`
+	Topic string `json:"topic"`
 }
 
 type server struct {
@@ -93,6 +101,11 @@ func initSchema(ctx context.Context, pool *pgxpool.Pool) error {
 		return err
 	}
 
+	_, err = pool.Exec(ctx, "ALTER TABLE notes ADD COLUMN IF NOT EXISTS topic char(20) not null default 'general'")
+	if err != nil {
+		return err
+	}
+
 	var count int
 	if err := pool.QueryRow(ctx, "SELECT count(*) FROM notes").Scan(&count); err != nil {
 		return err
@@ -114,7 +127,7 @@ func (s *server) handleHealth(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) handleListNotes(w http.ResponseWriter, r *http.Request) {
-	rows, err := s.db.Query(r.Context(), "SELECT id, owner, body FROM notes ORDER BY id")
+	rows, err := s.db.Query(r.Context(), "SELECT id, owner, body, topic FROM notes ORDER BY id")
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to list notes"})
 		return
@@ -124,7 +137,7 @@ func (s *server) handleListNotes(w http.ResponseWriter, r *http.Request) {
 	notes := []Note{}
 	for rows.Next() {
 		var n Note
-		if err := rows.Scan(&n.ID, &n.Owner, &n.Body); err != nil {
+		if err := rows.Scan(&n.ID, &n.Owner, &n.Body, &n.Topic); err != nil {
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to scan note"})
 			return
 		}
@@ -146,7 +159,7 @@ func (s *server) handleGetNote(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var n Note
-	err = s.db.QueryRow(r.Context(), "SELECT id, owner, body FROM notes WHERE id = $1", id).Scan(&n.ID, &n.Owner, &n.Body)
+	err = s.db.QueryRow(r.Context(), "SELECT id, owner, body, topic FROM notes WHERE id = $1", id).Scan(&n.ID, &n.Owner, &n.Body, &n.Topic)
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "note not found"})
 		return
@@ -162,6 +175,14 @@ func (s *server) handleGetNote(w http.ResponseWriter, r *http.Request) {
 type createNoteRequest struct {
 	Owner string `json:"owner"`
 	Body  string `json:"body"`
+	Topic string `json:"topic"`
+}
+
+func noteTopic(topic string) (string, bool) {
+	if topic == "" {
+		return defaultTopic, true
+	}
+	return topic, utf8.RuneCountInString(topic) <= maxTopicLength && !strings.ContainsRune(topic, 0)
 }
 
 func (s *server) handleCreateNote(w http.ResponseWriter, r *http.Request) {
@@ -175,12 +196,18 @@ func (s *server) handleCreateNote(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	topic, ok := noteTopic(req.Topic)
+	if !ok {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "topic must be at most 20 characters"})
+		return
+	}
+
 	var n Note
 	err := s.db.QueryRow(
 		r.Context(),
-		"INSERT INTO notes (owner, body) VALUES ($1, $2) RETURNING id, owner, body",
-		req.Owner, req.Body,
-	).Scan(&n.ID, &n.Owner, &n.Body)
+		"INSERT INTO notes (owner, body, topic) VALUES ($1, $2, $3) RETURNING id, owner, body, topic",
+		req.Owner, req.Body, topic,
+	).Scan(&n.ID, &n.Owner, &n.Body, &n.Topic)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to create note"})
 		return
