@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -113,8 +114,34 @@ func (s *server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
+// notesLocked reports Postgres giving up on a lock (55P03, lock_not_available).
+func notesLocked(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "55P03"
+}
+
+func writeBusy(w http.ResponseWriter) {
+	w.Header().Set("Retry-After", "2")
+	writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "notes are busy, try again"})
+}
+
 func (s *server) handleListNotes(w http.ResponseWriter, r *http.Request) {
-	rows, err := s.db.Query(r.Context(), "SELECT id, owner, body FROM notes ORDER BY id")
+	tx, err := s.db.Begin(r.Context())
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to list notes"})
+		return
+	}
+	defer tx.Rollback(context.WithoutCancel(r.Context()))
+	if _, err := tx.Exec(r.Context(), "SET LOCAL lock_timeout = '2s'"); err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to list notes"})
+		return
+	}
+
+	rows, err := tx.Query(r.Context(), "SELECT n.id, n.owner, n.body FROM notes AS n ORDER BY n.id")
+	if notesLocked(err) {
+		writeBusy(w)
+		return
+	}
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to list notes"})
 		return
@@ -130,7 +157,12 @@ func (s *server) handleListNotes(w http.ResponseWriter, r *http.Request) {
 		}
 		notes = append(notes, n)
 	}
-	if err := rows.Err(); err != nil {
+	err = rows.Err()
+	if notesLocked(err) {
+		writeBusy(w)
+		return
+	}
+	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to read notes"})
 		return
 	}

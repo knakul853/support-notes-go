@@ -5,7 +5,7 @@ A small Go + Postgres HTTP API for support notes.
 ## Endpoints
 
 - `GET /health` -> `200 {"status":"ok"}`
-- `GET /notes` -> `200` list of notes
+- `GET /notes` -> `200` list of notes; `503` with `Retry-After: 2` when the notes table stays locked for 2 seconds
 - `GET /notes/{id}` -> `200` single note, `404` if missing
 - `POST /notes` (json `{"owner":"...","body":"..."}`) -> `201` created note
 
