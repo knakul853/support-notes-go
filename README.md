@@ -41,7 +41,7 @@ curl -X POST localhost:8080/notes -d '{"owner":"carol","body":"hi"}'
 
 ## Test
 
-The database test runs only with `TEST_DATABASE_URL` set. It uses a temporary table and changes no saved notes.
+The database test runs only with `TEST_DATABASE_URL` set. It uses a temporary table and changes no saved notes. Start Postgres as above with `-p 5432:5432` added so the test can reach it.
 
 ```bash
 TEST_DATABASE_URL=postgres://assay:assay@localhost:5432/assay go test ./...
