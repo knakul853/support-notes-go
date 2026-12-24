@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
 	"strconv"
 	"time"
@@ -113,8 +114,17 @@ func (s *server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
+// listQuery filters by owner when the owner parameter is present, and lists every note without it.
+func listQuery(params url.Values) (string, []any) {
+	if !params.Has("owner") {
+		return "SELECT id, owner, body FROM notes ORDER BY id", nil
+	}
+	return "SELECT id, owner, body FROM notes WHERE owner = $1 ORDER BY id", []any{params.Get("owner")}
+}
+
 func (s *server) handleListNotes(w http.ResponseWriter, r *http.Request) {
-	rows, err := s.db.Query(r.Context(), "SELECT id, owner, body FROM notes ORDER BY id")
+	query, args := listQuery(r.URL.Query())
+	rows, err := s.db.Query(r.Context(), query, args...)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to list notes"})
 		return
