@@ -8,6 +8,7 @@ A small Go + Postgres HTTP API for support notes.
 - `GET /notes` -> `200` list of notes
 - `GET /notes/{id}` -> `200` single note, `404` if missing
 - `POST /notes` (json `{"owner":"...","body":"..."}`) -> `201` created note
+- `GET /owners?prefix=al` -> `200` up to 10 owner names that start with the prefix (upper and lower case differ), each once, in alphabetical order; `[]` if none match, `400` if the prefix is missing or empty
 
 ## Env vars
 
@@ -36,4 +37,13 @@ Then:
 curl localhost:8080/health
 curl localhost:8080/notes
 curl -X POST localhost:8080/notes -d '{"owner":"carol","body":"hi"}'
+curl 'localhost:8080/owners?prefix=ca'
+```
+
+## Test
+
+The tests need a Postgres they can create a schema in, and skip without one:
+
+```bash
+TEST_DATABASE_URL=postgres://assay:assay@localhost:5432/assay go test ./...
 ```

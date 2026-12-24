@@ -8,7 +8,9 @@ import (
 	"net/http"
 	"os"
 	"strconv"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -54,6 +56,7 @@ func main() {
 	mux.HandleFunc("GET /notes", s.handleListNotes)
 	mux.HandleFunc("GET /notes/{id}", s.handleGetNote)
 	mux.HandleFunc("POST /notes", s.handleCreateNote)
+	mux.HandleFunc("GET /owners", s.handleListOwners)
 
 	log.Printf("listening on :%s", port)
 	if err := http.ListenAndServe(":"+port, mux); err != nil {
@@ -187,6 +190,50 @@ func (s *server) handleCreateNote(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusCreated, n)
+}
+
+func (s *server) handleListOwners(w http.ResponseWriter, r *http.Request) {
+	prefix := r.URL.Query().Get("prefix")
+	if prefix == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "prefix is required"})
+		return
+	}
+
+	owners := []string{}
+	// Postgres text can't hold these, so no owner matches and the query would fail.
+	if !utf8.ValidString(prefix) || strings.ContainsRune(prefix, 0) {
+		writeJSON(w, http.StatusOK, owners)
+		return
+	}
+
+	// COLLATE "C" keeps the order the same whatever locale the database was created with.
+	rows, err := s.db.Query(r.Context(), `
+		SELECT owner FROM notes
+		WHERE starts_with(owner, $1)
+		GROUP BY owner
+		ORDER BY lower(owner) COLLATE "C", owner COLLATE "C"
+		LIMIT 10
+	`, prefix)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to list owners"})
+		return
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var owner string
+		if err := rows.Scan(&owner); err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to scan owner"})
+			return
+		}
+		owners = append(owners, owner)
+	}
+	if err := rows.Err(); err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to read owners"})
+		return
+	}
+
+	writeJSON(w, http.StatusOK, owners)
 }
 
 func writeJSON(w http.ResponseWriter, status int, payload interface{}) {
