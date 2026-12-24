@@ -101,7 +101,7 @@ func initSchema(ctx context.Context, pool *pgxpool.Pool) error {
 		return err
 	}
 
-	_, err = pool.Exec(ctx, "ALTER TABLE notes ADD COLUMN IF NOT EXISTS topic char(20) not null default 'general'")
+	_, err = pool.Exec(ctx, "ALTER TABLE notes ADD COLUMN IF NOT EXISTS topic text not null default 'general'")
 	if err != nil {
 		return err
 	}
@@ -198,7 +198,7 @@ func (s *server) handleCreateNote(w http.ResponseWriter, r *http.Request) {
 
 	topic, ok := noteTopic(req.Topic)
 	if !ok {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "topic must be at most 20 characters"})
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "topic must be at most 20 characters, with no null character"})
 		return
 	}
 

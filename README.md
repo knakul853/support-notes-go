@@ -10,7 +10,7 @@ A small Go + Postgres HTTP API for support notes.
 - `POST /notes` (json `{"owner":"...","body":"...","topic":"..."}`) -> `201` created note
 
 Every note has a `topic`, returned exactly as it was sent. It is optional, at most 20
-characters, and `general` when left out.
+characters, and `general` when left out or empty; a longer one gets `400`.
 
 ## Env vars
 

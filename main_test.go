@@ -13,6 +13,7 @@ func TestNoteTopic(t *testing.T) {
 		{"left out", "", "general", true},
 		{"kept as sent", "billing", "billing", true},
 		{"longest", strings.Repeat("a", 20), strings.Repeat("a", 20), true},
+		{"spaces kept", " a ", " a ", true},
 		{"longest in runes", strings.Repeat("é", 20), strings.Repeat("é", 20), true},
 	}
 	for _, c := range cases {
@@ -25,5 +26,8 @@ func TestNoteTopic(t *testing.T) {
 	}
 	if _, ok := noteTopic(strings.Repeat("a", 21)); ok {
 		t.Fatal("a 21 character topic was accepted")
+	}
+	if _, ok := noteTopic("a\x00b"); ok {
+		t.Fatal("a topic with a null character was accepted")
 	}
 }
