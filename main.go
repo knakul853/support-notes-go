@@ -54,6 +54,7 @@ func main() {
 	mux.HandleFunc("GET /notes", s.handleListNotes)
 	mux.HandleFunc("GET /notes/{id}", s.handleGetNote)
 	mux.HandleFunc("POST /notes", s.handleCreateNote)
+	mux.HandleFunc("PUT /notes/{id}", s.handleUpdateNote)
 
 	log.Printf("listening on :%s", port)
 	if err := http.ListenAndServe(":"+port, mux); err != nil {
@@ -187,6 +188,45 @@ func (s *server) handleCreateNote(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusCreated, n)
+}
+
+type updateNoteRequest struct {
+	Body string `json:"body"`
+}
+
+func (s *server) handleUpdateNote(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.Atoi(r.PathValue("id"))
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid id"})
+		return
+	}
+
+	var req updateNoteRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json body"})
+		return
+	}
+	if req.Body == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "body is required"})
+		return
+	}
+
+	var n Note
+	err = s.db.QueryRow(
+		r.Context(),
+		"UPDATE notes SET body = $1 WHERE id = $2 RETURNING id, owner, body",
+		req.Body, id,
+	).Scan(&n.ID, &n.Owner, &n.Body)
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "note not found"})
+		return
+	}
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to update note"})
+		return
+	}
+
+	writeJSON(w, http.StatusOK, n)
 }
 
 func writeJSON(w http.ResponseWriter, status int, payload interface{}) {
