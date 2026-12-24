@@ -113,6 +113,15 @@ func (s *server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
+// firstNotes cuts notes to the first limit entries; no limit means all of them.
+func firstNotes(notes []Note, limit string) []Note {
+	n, _ := strconv.Atoi(limit)
+	if n <= 0 || n > len(notes) {
+		return notes
+	}
+	return notes[:n]
+}
+
 func (s *server) handleListNotes(w http.ResponseWriter, r *http.Request) {
 	rows, err := s.db.Query(r.Context(), "SELECT id, owner, body FROM notes ORDER BY id")
 	if err != nil {
@@ -135,7 +144,7 @@ func (s *server) handleListNotes(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, http.StatusOK, notes)
+	writeJSON(w, http.StatusOK, firstNotes(notes, r.URL.Query().Get("limit")))
 }
 
 func (s *server) handleGetNote(w http.ResponseWriter, r *http.Request) {
