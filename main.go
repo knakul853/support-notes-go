@@ -140,7 +140,7 @@ func (s *server) handleListNotes(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) handleGetNote(w http.ResponseWriter, r *http.Request) {
-	id, err := strconv.Atoi(r.PathValue("id"))
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 32)
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid id"})
 		return
@@ -161,7 +161,7 @@ func (s *server) handleGetNote(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) handleDeleteNote(w http.ResponseWriter, r *http.Request) {
-	id, err := strconv.Atoi(r.PathValue("id"))
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 32)
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid id"})
 		return
