@@ -114,7 +114,8 @@ func (s *server) handleHealth(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) handleListNotes(w http.ResponseWriter, r *http.Request) {
-	rows, err := s.db.Query(r.Context(), "SELECT id, owner, body FROM notes ORDER BY id")
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	rows, err := s.db.Query(r.Context(), "SELECT id, owner, body FROM notes ORDER BY id LIMIT NULLIF($1, 0)", limit)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to list notes"})
 		return
