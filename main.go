@@ -20,6 +20,11 @@ type Note struct {
 	Body  string `json:"body"`
 }
 
+type OwnerCount struct {
+	Owner string `json:"owner"`
+	Notes int    `json:"notes"`
+}
+
 type server struct {
 	db *pgxpool.Pool
 }
@@ -54,6 +59,7 @@ func main() {
 	mux.HandleFunc("GET /notes", s.handleListNotes)
 	mux.HandleFunc("GET /notes/{id}", s.handleGetNote)
 	mux.HandleFunc("POST /notes", s.handleCreateNote)
+	mux.HandleFunc("GET /owners", s.handleListOwners)
 
 	log.Printf("listening on :%s", port)
 	if err := http.ListenAndServe(":"+port, mux); err != nil {
@@ -187,6 +193,32 @@ func (s *server) handleCreateNote(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusCreated, n)
+}
+
+func (s *server) handleListOwners(w http.ResponseWriter, r *http.Request) {
+	// COLLATE "C" keeps the order the same whatever locale the database was created with.
+	rows, err := s.db.Query(r.Context(), `SELECT owner, count(*) FROM notes GROUP BY owner ORDER BY owner COLLATE "C"`)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to list owners"})
+		return
+	}
+	defer rows.Close()
+
+	owners := []OwnerCount{}
+	for rows.Next() {
+		var o OwnerCount
+		if err := rows.Scan(&o.Owner, &o.Notes); err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to scan owner"})
+			return
+		}
+		owners = append(owners, o)
+	}
+	if err := rows.Err(); err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to read owners"})
+		return
+	}
+
+	writeJSON(w, http.StatusOK, owners)
 }
 
 func writeJSON(w http.ResponseWriter, status int, payload interface{}) {

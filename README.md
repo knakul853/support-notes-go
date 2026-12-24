@@ -8,6 +8,7 @@ A small Go + Postgres HTTP API for support notes.
 - `GET /notes` -> `200` list of notes
 - `GET /notes/{id}` -> `200` single note, `404` if missing
 - `POST /notes` (json `{"owner":"...","body":"..."}`) -> `201` created note
+- `GET /owners` -> `200` each owner once with their note count, `[{"owner":"...","notes":1}]`, sorted by name (uppercase before lowercase); `[]` with no notes
 
 ## Env vars
 
@@ -36,4 +37,12 @@ Then:
 curl localhost:8080/health
 curl localhost:8080/notes
 curl -X POST localhost:8080/notes -d '{"owner":"carol","body":"hi"}'
+```
+
+## Test
+
+The database test runs only with `TEST_DATABASE_URL` set. It uses a temporary table and changes no saved notes.
+
+```bash
+TEST_DATABASE_URL=postgres://assay:assay@localhost:5432/assay go test ./...
 ```
