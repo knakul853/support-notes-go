@@ -8,6 +8,7 @@ A small Go + Postgres HTTP API for support notes.
 - `GET /notes` -> `200` list of notes
 - `GET /notes/{id}` -> `200` single note, `404` if missing
 - `POST /notes` (json `{"owner":"...","body":"..."}`) -> `201` created note
+- `DELETE /notes/{id}` -> `204`, `404` if missing, `400` if the id is not valid
 
 ## Env vars
 
