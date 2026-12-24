@@ -21,7 +21,8 @@ type Note struct {
 }
 
 type server struct {
-	db *pgxpool.Pool
+	db      *pgxpool.Pool
+	deskURL string
 }
 
 func main() {
@@ -47,13 +48,14 @@ func main() {
 		log.Fatalf("failed to initialize schema: %v", err)
 	}
 
-	s := &server{db: pool}
+	s := &server{db: pool, deskURL: os.Getenv("SUPPORT_DESK_URL")}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", s.handleHealth)
 	mux.HandleFunc("GET /notes", s.handleListNotes)
 	mux.HandleFunc("GET /notes/{id}", s.handleGetNote)
 	mux.HandleFunc("POST /notes", s.handleCreateNote)
+	mux.HandleFunc("GET /notes/{id}/ticket", s.handleNoteTicket)
 
 	log.Printf("listening on :%s", port)
 	if err := http.ListenAndServe(":"+port, mux); err != nil {
@@ -187,6 +189,46 @@ func (s *server) handleCreateNote(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusCreated, n)
+}
+
+type ticket struct {
+	ID    int    `json:"id"`
+	Title string `json:"title"`
+}
+
+var deskClient = &http.Client{Timeout: 5 * time.Second}
+
+func (s *server) handleNoteTicket(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.Atoi(r.PathValue("id"))
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid id"})
+		return
+	}
+	if s.deskURL == "" {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "support desk is not configured"})
+		return
+	}
+	req, err := http.NewRequestWithContext(r.Context(), http.MethodGet, s.deskURL+"/note-tickets/"+strconv.Itoa(id), nil)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to ask the support desk"})
+		return
+	}
+	resp, err := deskClient.Do(req)
+	if err != nil {
+		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "support desk did not answer"})
+		return
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNotFound {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "no ticket for this note"})
+		return
+	}
+	var t ticket
+	if resp.StatusCode != http.StatusOK || json.NewDecoder(resp.Body).Decode(&t) != nil {
+		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "support desk sent an unexpected answer"})
+		return
+	}
+	writeJSON(w, http.StatusOK, t)
 }
 
 func writeJSON(w http.ResponseWriter, status int, payload interface{}) {
