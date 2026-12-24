@@ -14,6 +14,9 @@ func TestPreview(t *testing.T) {
 		{"short", 0, "short"},
 		{"short", 5, "short"},
 		{"Welcome to support notes.", 7, "Welcome"},
+		{"Café refund", 4, "Café"},
+		{"日本語のメモ", 3, "日本語"},
+		{"日本語のメモ", 6, "日本語のメモ"},
 	}
 	for _, c := range cases {
 		if got := preview(c.body, c.limit); got != c.want {

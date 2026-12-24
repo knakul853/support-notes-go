@@ -127,10 +127,14 @@ func previewLength(r *http.Request) (int, error) {
 }
 
 func preview(body string, limit int) string {
-	if limit == 0 || len(body) <= limit {
+	if limit == 0 {
 		return body
 	}
-	return body[:limit]
+	runes := []rune(body)
+	if len(runes) <= limit {
+		return body
+	}
+	return string(runes[:limit])
 }
 
 func (s *server) handleListNotes(w http.ResponseWriter, r *http.Request) {
