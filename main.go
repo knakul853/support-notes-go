@@ -53,6 +53,7 @@ func main() {
 	mux.HandleFunc("GET /health", s.handleHealth)
 	mux.HandleFunc("GET /notes", s.handleListNotes)
 	mux.HandleFunc("GET /notes/{id}", s.handleGetNote)
+	mux.HandleFunc("GET /notes/{id}/preview", s.handlePreviewNote)
 	mux.HandleFunc("POST /notes", s.handleCreateNote)
 
 	log.Printf("listening on :%s", port)
@@ -157,6 +158,32 @@ func (s *server) handleGetNote(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, n)
+}
+
+func (s *server) handlePreviewNote(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 32)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid id"})
+		return
+	}
+	length, err := strconv.Atoi(r.URL.Query().Get("length"))
+	if err != nil || length < 1 {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "length must be a whole number of 1 or more"})
+		return
+	}
+
+	var body string
+	err = s.db.QueryRow(r.Context(), "SELECT body FROM notes WHERE id = $1", id).Scan(&body)
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "note not found"})
+		return
+	}
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to get note"})
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{"id": id, "preview": preview(body, length)})
 }
 
 type createNoteRequest struct {
